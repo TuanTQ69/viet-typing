@@ -1,1 +1,140 @@
-# viet-typing
+# govi — bộ gõ tiếng Việt cho macOS viết bằng Rust
+
+Hỗ trợ **Telex** và **VNI**, đặt dấu kiểu mới (`hoà`) hoặc kiểu cũ (`hòa`),
+gõ dấu tự do (`vieejt` = `vieetj` = `việt`), tự khôi phục từ tiếng Anh
+(`class`, `window` không bị biến dạng). Không dùng crate ngoài nào.
+
+## Kiến trúc
+
+```
+src/
+├── lib.rs        Options, Method — API công khai của engine
+├── chars.rs      Bảng ký tự: (chữ gốc, dấu phụ, thanh) ⇄ ký tự Unicode NFC
+├── syllable.rs   Tách âm tiết: phụ âm đầu + nguyên âm + phụ âm cuối, kiểm tra hợp lệ
+├── compose.rs    Dựng từ từ dãy phím (Telex/VNI), quy tắc đặt dấu, huỷ dấu
+├── engine.rs     Giữ từ đang gõ, tính "xoá N ký tự + gõ chuỗi X"
+├── main.rs       Điểm vào chương trình
+└── macos/
+    ├── mod.rs      Event tap bắt phím + gửi phím (FFI thẳng tới CoreGraphics), chạy NSApplication
+    ├── menubar.rs  Icon thanh menu (NSStatusItem) và menu tuỳ chọn
+    └── objc.rs     Gọi Objective-C runtime trực tiếp: macro `msg!`, `sel!`, `class!`
+assets/             Info.plist, icon ứng dụng (AppIcon.icns)
+scripts/            bundle.sh (đóng gói .app), make-icon.sh (vẽ lại icon)
+```
+
+**Engine** (`lib`) là Rust thuần, không phụ thuộc macOS, nên test được dễ dàng
+và tái sử dụng được cho Windows/Linux sau này.
+
+Engine giữ **dãy phím thô** của từ đang gõ (`nguowif`) và mỗi phím mới thì
+dựng lại cả từ (`người`). So với chữ đang hiển thị, nó trả về lệnh
+`Replace { backspaces, text }`. Frontend chỉ việc gửi đúng số phím Backspace
+rồi gõ chuỗi Unicode — đây là cách OpenKey / EVKey / Unikey làm trên macOS.
+
+## Cài đặt & chạy
+
+```bash
+brew install rustup && rustup default stable   # nếu chưa có Rust
+export PATH=/opt/homebrew/opt/rustup/bin:$PATH # rustup của Homebrew là keg-only
+```
+
+Thử engine trong terminal (không cần quyền gì):
+
+```bash
+cargo run --example demo -- "Tieengs Vieetj"
+cargo run --example demo -- --vni "Tie61ng Vie65t"
+cargo test
+```
+
+Chạy bộ gõ thật:
+
+```bash
+cargo build --release
+./target/release/govi            # Telex
+./target/release/govi --vni      # VNI
+```
+
+Tuỳ chọn: `--vni`, `--old-style` (dấu kiểu cũ), `--no-restore` (tắt khôi phục
+từ tiếng Anh), `--no-w` (Telex: `w` đứng riêng không thành `ư`).
+
+**Bật/tắt tiếng Việt:** nhấn rồi thả `Ctrl + Shift`, hoặc dùng icon trên thanh menu.
+
+### Icon thanh menu
+
+Khi chạy, góc phải thanh menu hiện **V** (đang gõ tiếng Việt) hoặc **E** (tiếng Anh).
+Bấm vào icon để mở menu:
+
+- **Gõ tiếng Việt (⌃⇧)** — bật/tắt
+- **Telex / VNI** — đổi kiểu gõ ngay
+- **Đặt dấu kiểu mới (hoà, thuý)** — bỏ tích để dùng kiểu cũ (hòa, thúy)
+- **Tự khôi phục từ tiếng Anh**
+- **Thoát govi**
+
+govi không hiện icon trên Dock. Nếu không thấy chữ V, có thể thanh menu đã hết chỗ
+(bị tai thỏ che) hoặc icon đang bị ẩn trong System Settings → Menu Bar.
+
+### Đóng gói thành Govi.app
+
+```bash
+scripts/bundle.sh               # dist/Govi.app + dist/Govi.zip, cho chip của máy này
+scripts/bundle.sh --universal   # chạy được cả Apple Silicon lẫn Intel
+```
+
+Kéo `dist/Govi.app` vào thư mục **Applications** rồi mở. Lần đầu mở, macOS hỏi quyền
+Accessibility: bấm **Open System Settings**, bật **Govi**. Trong lúc chờ, icon hiện
+**⚠︎** và menu có mục **Cấp quyền Accessibility…**; govi tự chạy khi được cấp quyền,
+không cần mở lại.
+
+Khi chạy từ Govi.app, menu có thêm mục **Mở cùng macOS** (macOS 13 trở lên).
+
+Lưu ý:
+- Đừng chạy cùng lúc bản Terminal và Govi.app: hai bộ gõ sẽ cùng xử lý một phím.
+- Script ký **ad-hoc** (`SIGN_IDENTITY=-`), đủ để chạy trên máy tự build. Mỗi lần build
+  lại, chữ ký đổi nên macOS có thể coi là ứng dụng mới: nếu gõ không ăn, vào Accessibility,
+  xoá Govi (nút −) rồi thêm lại.
+- Muốn gửi cho người khác: ký bằng chứng chỉ Developer ID
+  (`SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh --universal`) rồi
+  notarize (`xcrun notarytool submit dist/Govi.zip --wait`, `xcrun stapler staple dist/Govi.app`).
+  Bản ký ad-hoc gửi sang máy khác sẽ bị Gatekeeper chặn.
+
+### Quyền truy cập (khi chạy từ Terminal)
+
+Lần đầu chạy, macOS sẽ chặn event tap. Vào **System Settings → Privacy &
+Security → Accessibility** (và **Input Monitoring**), bật cho ứng dụng đang
+chạy `govi` — nếu chạy từ Terminal thì bật cho **Terminal** (hoặc iTerm),
+rồi chạy lại.
+
+Tắt **bộ gõ tiếng Việt có sẵn của macOS** khi dùng govi, để hai bộ gõ không
+cùng xử lý một phím. Để bàn phím ở chế độ ABC / U.S.
+
+## Quy tắc gõ
+
+| Telex | VNI | Kết quả |
+|---|---|---|
+| `s f r x j` | `1 2 3 4 5` | sắc huyền hỏi ngã nặng |
+| `z` | `0` | xoá dấu thanh |
+| `aa ee oo` | `a6 e6 o6` | â ê ô |
+| `aw` | `a8` | ă |
+| `ow uw`, `w` | `o7 u7` | ơ ư |
+| `uow` | `uo7` | ươ |
+| `dd` | `d9` | đ |
+
+Gõ lặp phím để huỷ: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
+
+## Giới hạn hiện tại
+
+- Lựa chọn trong menu chưa được lưu lại: chạy lại sẽ về mặc định (hoặc theo tham số dòng lệnh).
+- Từ tiếng Anh nào cũng là âm tiết tiếng Việt hợp lệ thì vẫn bị bỏ dấu
+  (`Rust` → `Rút`, `test` → `tét`) — chung với mọi bộ gõ Telex; tắt tiếng Việt bằng Ctrl+Shift.
+- Cách "xoá rồi gõ lại" đôi khi lỗi với ô gợi ý tự động (thanh địa chỉ trình duyệt,
+  Spotlight) — OpenKey xử lý bằng mẹo gửi thêm ký tự rỗng, có thể bổ sung sau.
+- Không gõ được trong ô mật khẩu (macOS chặn event tap ở chế độ Secure Input — đúng thiết kế).
+
+## Hướng phát triển
+
+1. **Lưu tuỳ chọn** của menu (file cấu hình hoặc `NSUserDefaults`).
+2. Tự cập nhật phiên bản mới (ví dụ Sparkle).
+3. **Loại trừ theo ứng dụng** (ví dụ tự tắt trong Terminal), nhớ trạng thái theo app.
+4. **Gõ tắt** (macro: `ko` → `không`), kiểm tra chính tả chặt hơn.
+5. Cách "chính quy" thay thế: viết input method bằng **InputMethodKit** (`IMKInputController`)
+   — hiển thị gạch chân khi đang gõ, không cần quyền Accessibility, nhưng phải cài vào
+   `~/Library/Input Methods` và phức tạp hơn. Engine hiện tại dùng lại được nguyên vẹn.
