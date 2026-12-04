@@ -264,7 +264,7 @@ fn tone_position(chars: &[Ch], s: &Syllable, modern: bool) -> Option<usize> {
 /// Dựng từ từ dãy phím thô. Ví dụ Telex `vieetj` → `việt`, VNI `vie65t` → `việt`.
 pub fn compose(raw: &[char], opts: &Options) -> String {
     let mut w = Word::default();
-    for &k in raw {
+    for (i, &k) in raw.iter().enumerate() {
         let lk = k.to_ascii_lowercase();
         let action = action_for(opts.method, lk).filter(|_| !w.disabled.contains(&lk));
         let applied = match action {
@@ -272,10 +272,11 @@ pub fn compose(raw: &[char], opts: &Options) -> String {
             None => Applied::No,
         };
         match applied {
-            // `dd` → `đ` là ý định rõ ràng (từ tiếng Anh hầu như không mở
-            // đầu bằng `dd`), nên không tính vào việc tự khôi phục: giữ được
-            // các kiểu viết tắt như `đc`, `đt`, `đk`.
-            Applied::Yes if action == Some(Action::Stroke) => {}
+            // `dd` (VNI `d9`) ngay đầu từ là ý định rõ ràng (từ tiếng Anh hầu
+            // như không mở đầu bằng `dd`), nên không tính vào việc tự khôi
+            // phục: giữ được các kiểu viết tắt như `đc`, `đt`, `đk`.
+            // Phím `d` ở chỗ khác (`dedicated`, `dodge`) vẫn tính như thường.
+            Applied::Yes if action == Some(Action::Stroke) && i == 1 => {}
             Applied::Yes => w.transformed = true,
             Applied::Undo => {
                 w.undone = true;

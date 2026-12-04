@@ -118,6 +118,13 @@ fn stroke_d_kept_before_consonant() {
     // từ tiếng Anh có `dd` ở giữa vẫn giữ nguyên
     assert_eq!(c(telex(), "add"), "add");
     assert_eq!(c(telex(), "ladder"), "ladder");
+    // từ tiếng Anh mở đầu bằng d và có thêm d phía sau cũng giữ nguyên
+    for w in ["dedicated", "deduct", "dodge", "Dedicated"] {
+        assert_eq!(c(telex(), w), w, "`{w}` phải giữ nguyên");
+    }
+    // nhưng d…d tạo ra từ tiếng Việt hợp lệ thì vẫn là đ
+    assert_eq!(c(telex(), "did"), "đi");
+    assert_eq!(c(telex(), "ddeens"), "đến");
 }
 
 #[test]
@@ -175,10 +182,92 @@ fn engine_backspace() {
 }
 
 #[test]
+fn engine_backspace_into_previous_word() {
+    // xoá dấu cách rồi gõ dấu → sửa tiếp được từ trước
+    assert_eq!(type_text(telex(), "vieetj <s"), "viết");
+    assert_eq!(type_text(telex(), "chao <f"), "chào");
+    assert_eq!(type_text(telex(), "chao, <<f"), "chào");
+    assert_eq!(type_text(telex(), "Tieeng Vieet <<<<<<s"), "Tiếng");
+    assert_eq!(type_text(vni(), "Viet. <<65"), "Việt");
+    // xoá lùi nhiều từ liền nhau
+    assert_eq!(type_text(telex(), "toi di hoc <<<<<<<<<o"), "tô");
+    assert_eq!(type_text(telex(), "tooi ddi hocj <<<<<<<<j"), "tội");
+    // từ tiếng Anh đã khôi phục vẫn xoá lùi bình thường
+    assert_eq!(type_text(telex(), "window <<w"), "window");
+    // lịch sử dài vẫn nhớ đúng từ cuối
+    let long = format!("{}chao <f", "xin ".repeat(60));
+    assert_eq!(type_text(telex(), &long), format!("{}chào", "xin ".repeat(60)));
+}
+
+#[test]
+fn engine_forgets_after_enter_or_arrow() {
+    // Enter / mũi tên có thể đã gửi tin nhắn hay chuyển con trỏ → không đoán bừa
+    assert_eq!(type_text(telex(), "chao\n<f"), "chaof");
+    for stop in ['\u{F702}' /* mũi tên trái */, '\t', '\u{1b}'] {
+        let mut e = Engine::new(telex());
+        for ch in "chao ".chars() {
+            e.key(ch);
+        }
+        e.key(stop);
+        e.backspace();
+        assert_eq!(e.key('f'), Output::Pass, "sau {stop:?} phải quên từ trước");
+    }
+    // click chuột / phím tắt: frontend gọi reset
+    let mut e = Engine::new(telex());
+    for ch in "chao ".chars() {
+        e.key(ch);
+    }
+    e.reset();
+    e.backspace();
+    assert_eq!(e.key('f'), Output::Pass);
+}
+
+#[test]
 fn engine_disabled_passes_everything() {
     let mut e = Engine::new(telex());
     e.enabled = false;
     for ch in "vieetj".chars() {
         assert_eq!(e.key(ch), Output::Pass);
+    }
+}
+
+/// Gõ ngẫu nhiên (cả Backspace, dấu cách, dấu câu): từ engine đang giữ phải
+/// luôn khớp với cuối văn bản trên màn hình, nếu không lệnh xoá-gõ sẽ sai chỗ.
+#[test]
+fn engine_stays_in_sync_with_screen() {
+    let keys: Vec<char> = "aeiouydwsfrxjzngthc <<<,.".chars().collect();
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    for opts in [telex(), vni()] {
+        let keys: Vec<char> = if opts.method == Method::Vni {
+            "aeiouydnghtc0123456789 <<<,.".chars().collect()
+        } else {
+            keys.clone()
+        };
+        for _ in 0..300 {
+            let mut e = Engine::new(opts);
+            let mut screen: Vec<char> = Vec::new();
+            let mut typed = String::new();
+            for _ in 0..40 {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let c = keys[(seed % keys.len() as u64) as usize];
+                typed.push(c);
+                let out = if c == '<' { e.backspace() } else { e.key(c) };
+                match out {
+                    Output::Pass if c == '<' => {
+                        screen.pop();
+                    }
+                    Output::Pass => screen.push(c),
+                    Output::Replace { backspaces, text } => {
+                        assert!(backspaces <= screen.len(), "xoá quá đầu dòng: `{typed}`");
+                        screen.truncate(screen.len() - backspaces);
+                        screen.extend(text.chars());
+                    }
+                }
+                let s: String = screen.iter().collect();
+                assert!(s.ends_with(e.current()), "lệch: màn hình `{s}`, engine `{}` ← `{typed}`", e.current());
+            }
+        }
     }
 }

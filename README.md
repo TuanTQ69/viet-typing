@@ -30,6 +30,10 @@ dựng lại cả từ (`người`). So với chữ đang hiển thị, nó tr�
 `Replace { backspaces, text }`. Frontend chỉ việc gửi đúng số phím Backspace
 rồi gõ chuỗi Unicode — đây là cách OpenKey / EVKey / Unikey làm trên macOS.
 
+Engine cũng nhớ một đoạn chữ ngắn phía trước từ đang gõ, nên xoá lùi qua dấu cách
+vẫn sửa tiếp được từ trước (`việt␣` ⌫ `s` → `viết`). Enter, Tab, Esc, phím mũi tên,
+click chuột hay phím tắt thì quên hết, vì con trỏ có thể đã sang chỗ khác.
+
 ## Tải bản dựng sẵn (portable)
 
 Vào tab **Releases** của repo, tải `VietTyping-…-macos-universal.zip`, giải nén và mở
@@ -149,7 +153,10 @@ Gõ lặp phím để huỷ: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
 
 - Lựa chọn trong menu chưa được lưu lại: chạy lại sẽ về mặc định (hoặc theo tham số dòng lệnh).
 - Từ tiếng Anh nào cũng là âm tiết tiếng Việt hợp lệ thì vẫn bị bỏ dấu
-  (`Rust` → `Rút`, `test` → `tét`) — chung với mọi bộ gõ Telex; tắt tiếng Việt bằng Ctrl+Shift.
+  (`Rust` → `Rút`, `test` → `tét`, `user` → `ủe`, `saw` → `să`, `data` → `dât`) — chung
+  với mọi bộ gõ Telex; tắt tiếng Việt bằng Ctrl+Shift.
+- Mỗi bản phát hành ký ad-hoc là một "ứng dụng mới" với macOS: khi cập nhật phải xoá
+  Viet Typing khỏi danh sách Accessibility rồi cấp quyền lại.
 - Cách "xoá rồi gõ lại" đôi khi lỗi với ô gợi ý tự động (thanh địa chỉ trình duyệt,
   Spotlight) — OpenKey xử lý bằng mẹo gửi thêm ký tự rỗng, có thể bổ sung sau.
 - Không gõ được trong ô mật khẩu (macOS chặn event tap ở chế độ Secure Input — đúng thiết kế).
