@@ -2,6 +2,7 @@
 
 mod menubar;
 mod objc;
+mod prefs;
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -131,15 +132,22 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 fn set_enabled(app: &mut App, enabled: bool) {
     app.engine.enabled = enabled;
     app.engine.reset();
+    prefs::save(&app.engine.options, enabled);
     menubar::refresh(app);
 }
 
 pub fn run() {
-    let options = parse_args();
+    // Tuỳ chọn đã lưu từ lần trước; tham số dòng lệnh (nếu có) đè lên cho lần chạy này.
+    let mut options = Options::default();
+    let mut enabled = true;
+    prefs::load(&mut options, &mut enabled);
+    parse_args(&mut options);
 
+    let mut engine = Engine::new(options);
+    engine.enabled = enabled;
     APP.with(|cell| {
         *cell.borrow_mut() = Some(App {
-            engine: Engine::new(options),
+            engine,
             tap: ptr::null_mut(),
             source: unsafe { CGEventSourceCreate(SOURCE_STATE_PRIVATE) },
             chord_armed: false,
@@ -226,17 +234,21 @@ fn request_accessibility() {
     }
 }
 
-fn parse_args() -> Options {
-    let mut o = Options::default();
+fn parse_args(o: &mut Options) {
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--vni" => o.method = Method::Vni,
             "--telex" => o.method = Method::Telex,
             "--old-style" => o.modern_tone = false,
+            "--new-style" => o.modern_tone = true,
             "--no-restore" => o.auto_restore = false,
+            "--restore" => o.auto_restore = true,
             "--no-w" => o.w_as_u = false,
             "-h" | "--help" => {
-                println!("viet-typing [--telex|--vni] [--old-style] [--no-restore] [--no-w]");
+                println!(
+                    "viet-typing [--telex|--vni] [--old-style|--new-style] [--no-restore|--restore] [--no-w]\n\
+                     Không có tham số thì dùng tuỳ chọn đã lưu từ menu."
+                );
                 std::process::exit(0);
             }
             // macOS cũ truyền thêm "-psn_…" khi mở .app từ Finder.
@@ -247,7 +259,6 @@ fn parse_args() -> Options {
             }
         }
     }
-    o
 }
 
 extern "C" fn callback(

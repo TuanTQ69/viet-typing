@@ -17,7 +17,8 @@ src/
 └── macos/
     ├── mod.rs      Event tap bắt phím + gửi phím (FFI thẳng tới CoreGraphics), chạy NSApplication
     ├── menubar.rs  Icon thanh menu (NSStatusItem) và menu tuỳ chọn
-    └── objc.rs     Gọi Objective-C runtime trực tiếp: macro `msg!`, `sel!`, `class!`
+    ├── objc.rs     Gọi Objective-C runtime trực tiếp: macro `msg!`, `sel!`, `class!`
+    └── prefs.rs    Lưu tuỳ chọn menu vào NSUserDefaults
 assets/             Info.plist, icon ứng dụng (AppIcon.icns)
 scripts/            bundle.sh (đóng gói .app), make-icon.sh (vẽ lại icon)
 ```
@@ -82,8 +83,9 @@ cargo build --release
 ./target/release/viet-typing --vni      # VNI
 ```
 
-Tuỳ chọn: `--vni`, `--old-style` (dấu kiểu cũ), `--no-restore` (tắt khôi phục
-từ tiếng Anh), `--no-w` (Telex: `w` đứng riêng không thành `ư`).
+Tuỳ chọn: `--telex` / `--vni`, `--old-style` / `--new-style` (kiểu đặt dấu),
+`--no-restore` / `--restore` (khôi phục từ tiếng Anh), `--no-w` (Telex: `w` đứng riêng
+không thành `ư`). Tham số chỉ áp dụng cho lần chạy đó, đè lên tuỳ chọn đã lưu từ menu.
 
 **Bật/tắt tiếng Việt:** nhấn rồi thả `Ctrl + Shift`, hoặc dùng icon trên thanh menu.
 
@@ -97,6 +99,10 @@ Bấm vào icon để mở menu:
 - **Đặt dấu kiểu mới (hoà, thuý)** — bỏ tích để dùng kiểu cũ (hòa, thúy)
 - **Tự khôi phục từ tiếng Anh**
 - **Thoát Viet Typing**
+
+Các lựa chọn trên (kể cả bật/tắt bằng Ctrl+Shift) được lưu trong `NSUserDefaults`, mở lại
+vẫn giữ nguyên. Xem bằng `defaults read dev.viettyping.VietTyping`; xoá để về mặc định:
+`defaults delete dev.viettyping.VietTyping` (thoát Viet Typing trước).
 
 Viet Typing không hiện icon trên Dock. Nếu không thấy chữ V, có thể thanh menu đã hết chỗ
 (bị tai thỏ che) hoặc icon đang bị ẩn trong System Settings → Menu Bar.
@@ -151,7 +157,6 @@ Gõ lặp phím để huỷ: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
 
 ## Giới hạn hiện tại
 
-- Lựa chọn trong menu chưa được lưu lại: chạy lại sẽ về mặc định (hoặc theo tham số dòng lệnh).
 - Từ tiếng Anh nào cũng là âm tiết tiếng Việt hợp lệ thì vẫn bị bỏ dấu
   (`Rust` → `Rút`, `test` → `tét`, `user` → `ủe`, `saw` → `să`, `data` → `dât`) — chung
   với mọi bộ gõ Telex; tắt tiếng Việt bằng Ctrl+Shift.
@@ -163,10 +168,9 @@ Gõ lặp phím để huỷ: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
 
 ## Hướng phát triển
 
-1. **Lưu tuỳ chọn** của menu (file cấu hình hoặc `NSUserDefaults`).
-2. Tự cập nhật phiên bản mới (ví dụ Sparkle).
-3. **Loại trừ theo ứng dụng** (ví dụ tự tắt trong Terminal), nhớ trạng thái theo app.
-4. **Gõ tắt** (macro: `ko` → `không`), kiểm tra chính tả chặt hơn.
-5. Cách "chính quy" thay thế: viết input method bằng **InputMethodKit** (`IMKInputController`)
+1. Tự cập nhật phiên bản mới (ví dụ Sparkle).
+2. **Loại trừ theo ứng dụng** (ví dụ tự tắt trong Terminal), nhớ trạng thái theo app.
+3. **Gõ tắt** (macro: `ko` → `không`), kiểm tra chính tả chặt hơn.
+4. Cách "chính quy" thay thế: viết input method bằng **InputMethodKit** (`IMKInputController`)
    — hiển thị gạch chân khi đang gõ, không cần quyền Accessibility, nhưng phải cài vào
    `~/Library/Input Methods` và phức tạp hơn. Engine hiện tại dùng lại được nguyên vẹn.

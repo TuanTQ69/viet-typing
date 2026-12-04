@@ -146,6 +146,7 @@ fn change_options(f: impl FnOnce(&mut viet_typing::Options)) {
     with_app(|a| {
         f(&mut a.engine.options);
         a.engine.reset();
+        super::prefs::save(&a.engine.options, a.engine.enabled);
         refresh(a);
     });
 }
