@@ -30,7 +30,32 @@ dựng lại cả từ (`người`). So với chữ đang hiển thị, nó tr�
 `Replace { backspaces, text }`. Frontend chỉ việc gửi đúng số phím Backspace
 rồi gõ chuỗi Unicode — đây là cách OpenKey / EVKey / Unikey làm trên macOS.
 
-## Cài đặt & chạy
+## Tải bản dựng sẵn (portable)
+
+Vào tab **Releases** của repo, tải `VietTyping-…-macos-universal.zip`, giải nén và mở
+**Viet Typing.app**. Không cần cài Rust hay bất cứ thứ gì; chạy được từ thư mục bất kỳ,
+kể cả USB, trên macOS 11+ (chip Apple lẫn Intel). Lần đầu nếu macOS chặn, chuột phải →
+**Open**, hoặc:
+
+```bash
+xattr -dr com.apple.quarantine "/đường/dẫn/Viet Typing.app"
+```
+
+Bản build từ mỗi lần push lên `main` nằm ở tab **Actions** → chọn lần chạy → mục **Artifacts**.
+
+### Phát hành phiên bản mới
+
+GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) tự chạy test,
+build bản universal và tạo Release khi push tag trùng `version` trong `Cargo.toml`:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Lần sau: tăng `version` trong `Cargo.toml`, commit, rồi tag `vX.Y.Z` tương ứng.
+
+## Cài đặt & chạy (từ mã nguồn)
 
 ```bash
 brew install rustup && rustup default stable   # nếu chưa có Rust

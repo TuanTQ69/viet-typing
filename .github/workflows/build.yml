@@ -1,0 +1,73 @@
+# Build bản portable của Viet Typing (chạy cả chip Apple lẫn Intel).
+#
+# - Mỗi lần push lên main / mở PR: chạy test và build, file zip nằm ở mục
+#   "Artifacts" của lần chạy (tab Actions trên GitHub).
+# - Push tag dạng v1.2.3: build rồi tạo GitHub Release đính kèm file zip.
+#     git tag v0.1.0 && git push origin v0.1.0
+#   Tag phải trùng version trong Cargo.toml.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # để tạo Release khi push tag
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Kiểm tra tag khớp version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME không khớp version $version trong Cargo.toml"
+            exit 1
+          fi
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Đóng gói Viet Typing.app (universal)
+        run: scripts/bundle.sh --universal
+
+      - name: Đặt tên file zip
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            label="$GITHUB_REF_NAME"
+          else
+            label="${GITHUB_SHA::7}"
+          fi
+          zip="VietTyping-${label}-macos-universal.zip"
+          cp "dist/Viet Typing.zip" "$zip"
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      # Zip do bundle.sh tạo bằng ditto giữ đúng quyền chạy của file trong .app,
+      # nên tải lên nguyên file zip thay vì thư mục .app.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VietTyping-macos-universal
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+      - name: Tạo GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" \
+            --title "Viet Typing $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md
