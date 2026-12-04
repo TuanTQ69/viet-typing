@@ -1,4 +1,4 @@
-use govi::{compose, to_raw, Engine, Method, Options, Output};
+use viet_typing::{compose, to_raw, Engine, Method, Options, Output};
 
 fn telex() -> Options {
     Options::default()

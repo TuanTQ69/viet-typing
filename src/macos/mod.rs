@@ -8,7 +8,7 @@ use std::os::raw::c_ulong;
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use govi::{Engine, Method, Options, Output};
+use viet_typing::{Engine, Method, Options, Output};
 
 use objc::{class, msg, sel, Id};
 
@@ -100,8 +100,8 @@ const TAP_OPTION_DEFAULT: u32 = 0;
 const SOURCE_STATE_PRIVATE: i32 = -1;
 const NS_APPLICATION_ACTIVATION_POLICY_ACCESSORY: i64 = 1; // không hiện icon trên Dock
 
-/// Đánh dấu các phím do chính govi gửi đi, để không tự xử lý lại.
-const MAGIC: i64 = 0x676F_7669; // "govi"
+/// Đánh dấu các phím do chính Viet Typing gửi đi, để không tự xử lý lại.
+const MAGIC: i64 = 0x676F_7669; // mã nhận diện tuỳ ý
 
 struct App {
     engine: Engine,
@@ -148,15 +148,15 @@ pub fn run() {
 
         if start_tap() {
             println!(
-                "govi đang chạy — kiểu gõ {:?}. Icon V/E trên thanh menu; nhấn-thả Ctrl+Shift để bật/tắt.",
+                "Viet Typing đang chạy — kiểu gõ {:?}. Icon V/E trên thanh menu; nhấn-thả Ctrl+Shift để bật/tắt.",
                 options.method
             );
         } else {
             // Mở từ Finder thì không có Terminal để đọc lời nhắn: hiện hộp thoại
             // xin quyền của macOS, rồi cứ 2 giây thử lại cho tới khi được cấp.
             eprintln!(
-                "⚠️  govi cần quyền Accessibility: System Settings → Privacy & Security → \
-                 Accessibility. govi sẽ tự chạy khi được cấp quyền."
+                "⚠️  Viet Typing cần quyền Accessibility: System Settings → Privacy & Security → \
+                 Accessibility. Viet Typing sẽ tự chạy khi được cấp quyền."
             );
             request_accessibility();
             menubar::retry_until_permitted();
@@ -201,7 +201,7 @@ fn start_tap() -> bool {
     true
 }
 
-/// Hiện hộp thoại "govi muốn điều khiển máy tính này" của macOS.
+/// Hiện hộp thoại "Viet Typing muốn điều khiển máy tính này" của macOS.
 fn request_accessibility() {
     unsafe {
         let keys = [kAXTrustedCheckOptionPrompt];
@@ -229,7 +229,7 @@ fn parse_args() -> Options {
             "--no-restore" => o.auto_restore = false,
             "--no-w" => o.w_as_u = false,
             "-h" | "--help" => {
-                println!("govi [--telex|--vni] [--old-style] [--no-restore] [--no-w]");
+                println!("viet-typing [--telex|--vni] [--old-style] [--no-restore] [--no-w]");
                 std::process::exit(0);
             }
             // macOS cũ truyền thêm "-psn_…" khi mở .app từ Finder.
@@ -271,7 +271,7 @@ extern "C" fn callback(
         }
 
         if CGEventGetIntegerValueField(event, EVENT_SOURCE_USER_DATA) == MAGIC {
-            return event; // phím do govi gửi
+            return event; // phím do Viet Typing gửi
         }
         app.chord_armed = false;
 

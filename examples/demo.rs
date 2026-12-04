@@ -6,7 +6,7 @@
 
 use std::io::Read;
 
-use govi::{Engine, Method, Options, Output};
+use viet_typing::{Engine, Method, Options, Output};
 
 fn main() {
     let mut opts = Options::default();

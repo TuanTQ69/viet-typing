@@ -1,4 +1,4 @@
-//! govi — engine bộ gõ tiếng Việt, viết bằng Rust thuần.
+//! Viet Typing — engine bộ gõ tiếng Việt, viết bằng Rust thuần.
 //!
 //! Engine không phụ thuộc hệ điều hành: nhận từng phím, trả về
 //! "xoá N ký tự rồi gõ chuỗi X". Phần macOS (src/main.rs) chỉ việc

@@ -1,4 +1,4 @@
-// Vẽ icon 1024×1024 cho Govi.app.
+// Vẽ icon 1024×1024 cho Viet Typing.app.
 // Dùng: swift scripts/make-icon.swift <out.png>   (scripts/make-icon.sh gọi tự động)
 import AppKit
 

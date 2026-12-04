@@ -3,7 +3,7 @@
 
 use std::ffi::{c_char, c_void};
 
-use govi::Method;
+use viet_typing::Method;
 
 use super::objc::{
     class, class_addMethod, msg, nsstring, objc_allocateClassPair, objc_registerClassPair, sel, Id,
@@ -67,7 +67,7 @@ pub unsafe fn install(nsapp: Id) -> Ui {
     let restore = add("Tự khôi phục từ tiếng Anh", sel!("toggleRestore:"), target);
     let login = add("Mở cùng macOS", sel!("toggleLogin:"), target);
     separator();
-    add("Thoát govi", sel!("terminate:"), nsapp);
+    add("Thoát Viet Typing", sel!("terminate:"), nsapp);
 
     msg!(item, "setMenu:", menu => Id);
 
@@ -83,11 +83,11 @@ pub fn refresh() {
     let running = is_running();
     unsafe {
         let (title, tip) = if !running {
-            ("⚠︎", "govi cần quyền Accessibility để gõ tiếng Việt".to_string())
+            ("⚠︎", "Viet Typing cần quyền Accessibility để gõ tiếng Việt".to_string())
         } else if a.engine.enabled {
-            ("V", format!("govi — Tiếng Việt ({:?})", o.method))
+            ("V", format!("Viet Typing — Tiếng Việt ({:?})", o.method))
         } else {
-            ("E", "govi — English".to_string())
+            ("E", "Viet Typing — English".to_string())
         };
         msg!(ui.button, "setTitle:", nsstring(title) => Id);
         msg!(ui.button, "setToolTip:", nsstring(&tip) => Id);
@@ -98,7 +98,7 @@ pub fn refresh() {
         msg!(ui.modern, "setState:", on(o.modern_tone) => i64);
         msg!(ui.restore, "setState:", on(o.auto_restore) => i64);
 
-        // "Mở cùng macOS" chỉ có nghĩa khi chạy từ Govi.app trên macOS 13+.
+        // "Mở cùng macOS" chỉ có nghĩa khi chạy từ Viet Typing.app trên macOS 13+.
         match login_service() {
             Some(svc) => {
                 let enabled = msg!(svc, "status") as i64 == SM_STATUS_ENABLED;
@@ -141,7 +141,7 @@ extern "C" fn toggle_enabled(_this: Id, _cmd: Sel, _sender: Id) {
     set_enabled(!enabled);
 }
 
-fn change_options(f: impl FnOnce(&mut govi::Options)) {
+fn change_options(f: impl FnOnce(&mut viet_typing::Options)) {
     let a = app();
     f(&mut a.engine.options);
     a.engine.reset();
@@ -189,7 +189,7 @@ extern "C" fn open_accessibility(_this: Id, _cmd: Sel, _sender: Id) {
 /// Timer gọi: thử tạo event tap; được rồi thì dừng timer.
 extern "C" fn retry_tap(_this: Id, _cmd: Sel, timer: Id) {
     if start_tap() {
-        println!("govi: đã có quyền Accessibility, bắt đầu gõ tiếng Việt.");
+        println!("Viet Typing: đã có quyền Accessibility, bắt đầu gõ tiếng Việt.");
         unsafe {
             msg!(timer, "invalidate");
         }
@@ -197,10 +197,10 @@ extern "C" fn retry_tap(_this: Id, _cmd: Sel, timer: Id) {
     }
 }
 
-/// Tạo class Objective-C `GoviMenuTarget` nhận các action của menu và timer.
+/// Tạo class Objective-C `VietTypingMenuTarget` nhận các action của menu và timer.
 unsafe fn menu_target() -> Id {
     type Handler = extern "C" fn(Id, Sel, Id);
-    let cls = objc_allocateClassPair(class!("NSObject"), c"GoviMenuTarget".as_ptr(), 0);
+    let cls = objc_allocateClassPair(class!("NSObject"), c"VietTypingMenuTarget".as_ptr(), 0);
     let types: *const c_char = c"v@:@".as_ptr();
     let methods: [(Sel, Handler); 8] = [
         (sel!("toggleEnabled:"), toggle_enabled),

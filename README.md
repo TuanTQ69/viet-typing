@@ -1,4 +1,4 @@
-# govi — bộ gõ tiếng Việt cho macOS viết bằng Rust
+# Viet Typing — bộ gõ tiếng Việt cho macOS viết bằng Rust
 
 Hỗ trợ **Telex** và **VNI**, đặt dấu kiểu mới (`hoà`) hoặc kiểu cũ (`hòa`),
 gõ dấu tự do (`vieejt` = `vieetj` = `việt`), tự khôi phục từ tiếng Anh
@@ -49,8 +49,8 @@ Chạy bộ gõ thật:
 
 ```bash
 cargo build --release
-./target/release/govi            # Telex
-./target/release/govi --vni      # VNI
+./target/release/viet-typing            # Telex
+./target/release/viet-typing --vni      # VNI
 ```
 
 Tuỳ chọn: `--vni`, `--old-style` (dấu kiểu cũ), `--no-restore` (tắt khôi phục
@@ -67,43 +67,43 @@ Bấm vào icon để mở menu:
 - **Telex / VNI** — đổi kiểu gõ ngay
 - **Đặt dấu kiểu mới (hoà, thuý)** — bỏ tích để dùng kiểu cũ (hòa, thúy)
 - **Tự khôi phục từ tiếng Anh**
-- **Thoát govi**
+- **Thoát Viet Typing**
 
-govi không hiện icon trên Dock. Nếu không thấy chữ V, có thể thanh menu đã hết chỗ
+Viet Typing không hiện icon trên Dock. Nếu không thấy chữ V, có thể thanh menu đã hết chỗ
 (bị tai thỏ che) hoặc icon đang bị ẩn trong System Settings → Menu Bar.
 
-### Đóng gói thành Govi.app
+### Đóng gói thành Viet Typing.app
 
 ```bash
-scripts/bundle.sh               # dist/Govi.app + dist/Govi.zip, cho chip của máy này
+scripts/bundle.sh               # dist/Viet Typing.app + dist/Viet Typing.zip, cho chip của máy này
 scripts/bundle.sh --universal   # chạy được cả Apple Silicon lẫn Intel
 ```
 
-Kéo `dist/Govi.app` vào thư mục **Applications** rồi mở. Lần đầu mở, macOS hỏi quyền
-Accessibility: bấm **Open System Settings**, bật **Govi**. Trong lúc chờ, icon hiện
-**⚠︎** và menu có mục **Cấp quyền Accessibility…**; govi tự chạy khi được cấp quyền,
+Kéo `dist/Viet Typing.app` vào thư mục **Applications** rồi mở. Lần đầu mở, macOS hỏi quyền
+Accessibility: bấm **Open System Settings**, bật **Viet Typing**. Trong lúc chờ, icon hiện
+**⚠︎** và menu có mục **Cấp quyền Accessibility…**; Viet Typing tự chạy khi được cấp quyền,
 không cần mở lại.
 
-Khi chạy từ Govi.app, menu có thêm mục **Mở cùng macOS** (macOS 13 trở lên).
+Khi chạy từ Viet Typing.app, menu có thêm mục **Mở cùng macOS** (macOS 13 trở lên).
 
 Lưu ý:
-- Đừng chạy cùng lúc bản Terminal và Govi.app: hai bộ gõ sẽ cùng xử lý một phím.
+- Đừng chạy cùng lúc bản Terminal và Viet Typing.app: hai bộ gõ sẽ cùng xử lý một phím.
 - Script ký **ad-hoc** (`SIGN_IDENTITY=-`), đủ để chạy trên máy tự build. Mỗi lần build
   lại, chữ ký đổi nên macOS có thể coi là ứng dụng mới: nếu gõ không ăn, vào Accessibility,
-  xoá Govi (nút −) rồi thêm lại.
+  xoá Viet Typing (nút −) rồi thêm lại.
 - Muốn gửi cho người khác: ký bằng chứng chỉ Developer ID
   (`SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh --universal`) rồi
-  notarize (`xcrun notarytool submit dist/Govi.zip --wait`, `xcrun stapler staple dist/Govi.app`).
+  notarize (`xcrun notarytool submit "dist/Viet Typing.zip" --wait`, `xcrun stapler staple "dist/Viet Typing.app"`).
   Bản ký ad-hoc gửi sang máy khác sẽ bị Gatekeeper chặn.
 
 ### Quyền truy cập (khi chạy từ Terminal)
 
 Lần đầu chạy, macOS sẽ chặn event tap. Vào **System Settings → Privacy &
 Security → Accessibility** (và **Input Monitoring**), bật cho ứng dụng đang
-chạy `govi` — nếu chạy từ Terminal thì bật cho **Terminal** (hoặc iTerm),
+chạy `Viet Typing` — nếu chạy từ Terminal thì bật cho **Terminal** (hoặc iTerm),
 rồi chạy lại.
 
-Tắt **bộ gõ tiếng Việt có sẵn của macOS** khi dùng govi, để hai bộ gõ không
+Tắt **bộ gõ tiếng Việt có sẵn của macOS** khi dùng Viet Typing, để hai bộ gõ không
 cùng xử lý một phím. Để bàn phím ở chế độ ABC / U.S.
 
 ## Quy tắc gõ

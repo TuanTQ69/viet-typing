@@ -1,5 +1,5 @@
 [package]
-name = "govi"
+name = "viet-typing"
 version = "0.1.0"
 edition = "2021"
 description = "Bộ gõ tiếng Việt cho macOS viết bằng Rust (Telex / VNI)"
@@ -13,7 +13,7 @@ license = "MIT"
 path = "src/lib.rs"
 
 [[bin]]
-name = "govi"
+name = "viet-typing"
 path = "src/main.rs"
 
 [profile.release]

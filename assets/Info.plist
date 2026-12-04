@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Govi</string>
+    <string>Viet Typing</string>
     <key>CFBundleDisplayName</key>
-    <string>Govi</string>
+    <string>Viet Typing</string>
     <key>CFBundleIdentifier</key>
     <string>__BUNDLE_ID__</string>
     <key>CFBundleExecutable</key>
-    <string>govi</string>
+    <string>viet-typing</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
