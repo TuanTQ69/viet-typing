@@ -24,7 +24,7 @@ jobs:
     outputs:
       zip: ${{ steps.zip.outputs.zip }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cài Rust
         run: |
@@ -62,7 +62,7 @@ jobs:
 
       # Zip do bundle.sh tạo bằng ditto giữ đúng quyền chạy của file trong .app,
       # nên tải lên nguyên file zip thay vì thư mục .app.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: VietTyping-macos-universal
           path: ${{ env.ZIP }}
@@ -75,9 +75,9 @@ jobs:
     permissions:
       contents: write # để tạo Release
     steps:
-      - uses: actions/checkout@v4 # lấy .github/release-notes.md
+      - uses: actions/checkout@v7 # lấy .github/release-notes.md
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: VietTyping-macos-universal
 
