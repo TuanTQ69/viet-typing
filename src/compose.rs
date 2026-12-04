@@ -266,15 +266,16 @@ pub fn compose(raw: &[char], opts: &Options) -> String {
     let mut w = Word::default();
     for &k in raw {
         let lk = k.to_ascii_lowercase();
-        let applied = if w.disabled.contains(&lk) {
-            Applied::No
-        } else {
-            match action_for(opts.method, lk) {
-                Some(a) => w.apply(a, k, opts),
-                None => Applied::No,
-            }
+        let action = action_for(opts.method, lk).filter(|_| !w.disabled.contains(&lk));
+        let applied = match action {
+            Some(a) => w.apply(a, k, opts),
+            None => Applied::No,
         };
         match applied {
+            // `dd` → `đ` là ý định rõ ràng (từ tiếng Anh hầu như không mở
+            // đầu bằng `dd`), nên không tính vào việc tự khôi phục: giữ được
+            // các kiểu viết tắt như `đc`, `đt`, `đk`.
+            Applied::Yes if action == Some(Action::Stroke) => {}
             Applied::Yes => w.transformed = true,
             Applied::Undo => {
                 w.undone = true;

@@ -108,6 +108,19 @@ fn telex_restores_english() {
 }
 
 #[test]
+fn stroke_d_kept_before_consonant() {
+    // Viết tắt khi nhắn tin: đ + phụ âm không bị khôi phục thành `dd…`.
+    for (keys, want) in [("ddc", "đc"), ("ddk", "đk"), ("ddt", "đt"), ("DDc", "Đc"), ("ddn", "đn")] {
+        assert_eq!(c(telex(), keys), want, "telex `{keys}`");
+    }
+    assert_eq!(c(vni(), "d9c"), "đc");
+    assert_eq!(type_text(telex(), "ddc ddk ddt"), "đc đk đt");
+    // từ tiếng Anh có `dd` ở giữa vẫn giữ nguyên
+    assert_eq!(c(telex(), "add"), "add");
+    assert_eq!(c(telex(), "ladder"), "ladder");
+}
+
+#[test]
 fn vni_words() {
     let cases = [
         ("vie65t", "việt"),
