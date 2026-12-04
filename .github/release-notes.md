@@ -12,3 +12,13 @@ Bản portable: không cần cài đặt, chạy được từ bất kỳ thư m
 4. Nhấn-thả **Ctrl + Shift** để bật/tắt; bấm icon để chọn Telex/VNI.
 
 Tắt bộ gõ tiếng Việt có sẵn của macOS (để bàn phím ở ABC) khi dùng Viet Typing.
+
+## Cập nhật từ bản cũ
+
+Bản này chưa ký bằng chứng chỉ Apple, nên macOS coi mỗi phiên bản là một ứng dụng mới:
+quyền Accessibility đã cấp cho bản cũ **không dùng được** cho bản mới (icon hiện **⚠︎**,
+gõ không ra dấu dù Viet Typing đã được bật trong danh sách). Cách xử lý:
+
+1. Thoát bản cũ (icon trên thanh menu → **Thoát Viet Typing**), thay bằng bản mới.
+2. System Settings → Privacy & Security → **Accessibility**: chọn **Viet Typing**, bấm **−** để xoá.
+3. Mở bản mới và cấp lại quyền khi được hỏi.

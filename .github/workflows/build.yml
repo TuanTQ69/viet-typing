@@ -14,12 +14,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Mặc định chỉ đọc; riêng job `release` (chỉ chạy khi push tag) mới được ghi.
 permissions:
-  contents: write # để tạo Release khi push tag
+  contents: read
 
 jobs:
   build:
     runs-on: macos-latest
+    outputs:
+      zip: ${{ steps.zip.outputs.zip }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +48,7 @@ jobs:
         run: scripts/bundle.sh --universal
 
       - name: Đặt tên file zip
+        id: zip
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             label="$GITHUB_REF_NAME"
@@ -54,6 +58,7 @@ jobs:
           zip="VietTyping-${label}-macos-universal.zip"
           cp "dist/Viet Typing.zip" "$zip"
           echo "ZIP=$zip" >> "$GITHUB_ENV"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
 
       # Zip do bundle.sh tạo bằng ditto giữ đúng quyền chạy của file trong .app,
       # nên tải lên nguyên file zip thay vì thư mục .app.
@@ -63,10 +68,23 @@ jobs:
           path: ${{ env.ZIP }}
           if-no-files-found: error
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # để tạo Release
+    steps:
+      - uses: actions/checkout@v4 # lấy .github/release-notes.md
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: VietTyping-macos-universal
+
       - name: Tạo GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ needs.build.outputs.zip }}
         run: |
           gh release create "$GITHUB_REF_NAME" "$ZIP" \
             --title "Viet Typing $GITHUB_REF_NAME" \
