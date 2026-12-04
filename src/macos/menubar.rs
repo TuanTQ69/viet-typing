@@ -9,7 +9,7 @@ use super::objc::{
     class, class_addMethod, msg, nsstring, objc_allocateClassPair, objc_registerClassPair, sel, Id,
     Sel,
 };
-use super::{app, is_running, set_enabled, start_tap};
+use super::{is_running, set_enabled, start_tap, with_app, App};
 
 #[link(name = "ServiceManagement", kind = "framework")]
 extern "C" {}
@@ -75,12 +75,11 @@ pub unsafe fn install(nsapp: Id) -> Ui {
 }
 
 /// Cập nhật chữ trên icon và dấu tích trong menu theo trạng thái hiện tại.
-pub fn refresh() {
-    let a = app();
+pub fn refresh(a: &App) {
     let Some(ui) = &a.ui else { return };
     let o = a.engine.options;
     let on = |b: bool| if b { NS_CONTROL_STATE_ON } else { NS_CONTROL_STATE_OFF };
-    let running = is_running();
+    let running = is_running(a);
     unsafe {
         let (title, tip) = if !running {
             ("⚠︎", "Viet Typing cần quyền Accessibility để gõ tiếng Việt".to_string())
@@ -113,8 +112,8 @@ pub fn refresh() {
 }
 
 /// Cứ 2 giây thử tạo lại event tap, tới khi người dùng cấp quyền.
-pub fn retry_until_permitted() {
-    let Some(ui) = &app().ui else { return };
+pub fn retry_until_permitted(a: &App) {
+    let Some(ui) = &a.ui else { return };
     unsafe {
         msg!(class!("NSTimer"),
             "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:",
@@ -137,15 +136,18 @@ unsafe fn login_service() -> Option<Id> {
 // ---- Xử lý khi chọn mục trong menu -------------------------------------
 
 extern "C" fn toggle_enabled(_this: Id, _cmd: Sel, _sender: Id) {
-    let enabled = app().engine.enabled;
-    set_enabled(!enabled);
+    with_app(|a| {
+        let enabled = !a.engine.enabled;
+        set_enabled(a, enabled);
+    });
 }
 
 fn change_options(f: impl FnOnce(&mut viet_typing::Options)) {
-    let a = app();
-    f(&mut a.engine.options);
-    a.engine.reset();
-    refresh();
+    with_app(|a| {
+        f(&mut a.engine.options);
+        a.engine.reset();
+        refresh(a);
+    });
 }
 
 extern "C" fn use_telex(_this: Id, _cmd: Sel, _sender: Id) {
@@ -175,7 +177,7 @@ extern "C" fn toggle_login(_this: Id, _cmd: Sel, _sender: Id) {
             msg!(svc, "registerAndReturnError:", null_error => *mut Id);
         }
     }
-    refresh();
+    with_app(|a| refresh(a));
 }
 
 extern "C" fn open_accessibility(_this: Id, _cmd: Sel, _sender: Id) {
@@ -188,13 +190,15 @@ extern "C" fn open_accessibility(_this: Id, _cmd: Sel, _sender: Id) {
 
 /// Timer gọi: thử tạo event tap; được rồi thì dừng timer.
 extern "C" fn retry_tap(_this: Id, _cmd: Sel, timer: Id) {
-    if start_tap() {
-        println!("Viet Typing: đã có quyền Accessibility, bắt đầu gõ tiếng Việt.");
-        unsafe {
-            msg!(timer, "invalidate");
+    with_app(|a| {
+        if start_tap(a) {
+            println!("Viet Typing: đã có quyền Accessibility, bắt đầu gõ tiếng Việt.");
+            unsafe {
+                msg!(timer, "invalidate");
+            }
+            refresh(a);
         }
-        refresh();
-    }
+    });
 }
 
 /// Tạo class Objective-C `VietTypingMenuTarget` nhận các action của menu và timer.

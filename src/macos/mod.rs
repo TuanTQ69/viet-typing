@@ -3,10 +3,10 @@
 mod menubar;
 mod objc;
 
+use std::cell::RefCell;
 use std::ffi::c_void;
 use std::os::raw::c_ulong;
 use std::ptr;
-use std::sync::atomic::{AtomicPtr, Ordering};
 
 use viet_typing::{Engine, Method, Options, Output};
 
@@ -112,41 +112,48 @@ struct App {
     ui: Option<menubar::Ui>,
 }
 
-/// Trạng thái dùng chung giữa event tap và menu. Cả hai chỉ chạy trên main thread.
-static APP: AtomicPtr<App> = AtomicPtr::new(ptr::null_mut());
+thread_local! {
+    /// Trạng thái dùng chung giữa event tap và menu. Cả hai chỉ chạy trên main thread.
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
 
-fn app() -> &'static mut App {
-    // SAFETY: APP được gán một lần trong `run` trước khi run loop chạy; mọi
-    // callback (event tap, menu) đều chạy tuần tự trên main thread.
-    unsafe { &mut *APP.load(Ordering::Relaxed) }
+/// Chạy `f` với trạng thái của app. Mỗi điểm vào (event tap, menu, timer) gọi
+/// đúng một lần rồi truyền `&mut App` xuống, nên không bao giờ có hai `&mut`
+/// cùng lúc. Nếu lỡ bị gọi lồng nhau thì trả `None` thay vì panic.
+fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|cell| {
+        let mut guard = cell.try_borrow_mut().ok()?;
+        guard.as_mut().map(f)
+    })
 }
 
 /// Bật/tắt tiếng Việt (từ Ctrl+Shift hoặc từ menu).
-fn set_enabled(enabled: bool) {
-    let a = app();
-    a.engine.enabled = enabled;
-    a.engine.reset();
-    menubar::refresh();
+fn set_enabled(app: &mut App, enabled: bool) {
+    app.engine.enabled = enabled;
+    app.engine.reset();
+    menubar::refresh(app);
 }
 
 pub fn run() {
     let options = parse_args();
 
-    let state = Box::into_raw(Box::new(App {
-        engine: Engine::new(options),
-        tap: ptr::null_mut(),
-        source: unsafe { CGEventSourceCreate(SOURCE_STATE_PRIVATE) },
-        chord_armed: false,
-        ui: None,
-    }));
-    APP.store(state, Ordering::Relaxed);
+    APP.with(|cell| {
+        *cell.borrow_mut() = Some(App {
+            engine: Engine::new(options),
+            tap: ptr::null_mut(),
+            source: unsafe { CGEventSourceCreate(SOURCE_STATE_PRIVATE) },
+            chord_armed: false,
+            ui: None,
+        });
+    });
 
     unsafe {
         let nsapp: Id = msg!(class!("NSApplication"), "sharedApplication");
         msg!(nsapp, "setActivationPolicy:", NS_APPLICATION_ACTIVATION_POLICY_ACCESSORY => i64);
-        app().ui = Some(menubar::install(nsapp));
+        let ui = menubar::install(nsapp);
+        with_app(|a| a.ui = Some(ui));
 
-        if start_tap() {
+        if with_app(start_tap) == Some(true) {
             println!(
                 "Viet Typing đang chạy — kiểu gõ {:?}. Icon V/E trên thanh menu; nhấn-thả Ctrl+Shift để bật/tắt.",
                 options.method
@@ -159,21 +166,21 @@ pub fn run() {
                  Accessibility. Viet Typing sẽ tự chạy khi được cấp quyền."
             );
             request_accessibility();
-            menubar::retry_until_permitted();
+            with_app(|a| menubar::retry_until_permitted(a));
         }
-        menubar::refresh();
+        with_app(|a| menubar::refresh(a));
         msg!(nsapp, "run");
     }
 }
 
 /// Đã tạo được event tap (tức là đã có quyền) hay chưa.
-fn is_running() -> bool {
-    !app().tap.is_null()
+fn is_running(app: &App) -> bool {
+    !app.tap.is_null()
 }
 
 /// Tạo event tap và gắn vào main run loop. Trả `false` khi chưa có quyền.
-fn start_tap() -> bool {
-    if is_running() {
+fn start_tap(app: &mut App) -> bool {
+    if is_running(app) {
         return true;
     }
     let mask = (1u64 << KEY_DOWN)
@@ -193,7 +200,7 @@ fn start_tap() -> bool {
         if tap.is_null() {
             return false;
         }
-        app().tap = tap;
+        app.tap = tap;
         let source = CFMachPortCreateRunLoopSource(ptr::null(), tap, 0);
         CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
         CGEventTapEnable(tap, true);
@@ -249,7 +256,16 @@ extern "C" fn callback(
     event: CGEventRef,
     _info: *mut c_void,
 ) -> CGEventRef {
-    let app = app();
+    // Không lấy được trạng thái (gọi lồng — không nên xảy ra) → để phím đi qua.
+    with_app(|app| unsafe { handle_event(app, proxy, etype, event) }).unwrap_or(event)
+}
+
+unsafe fn handle_event(
+    app: &mut App,
+    proxy: CGEventTapProxy,
+    etype: u32,
+    event: CGEventRef,
+) -> CGEventRef {
     unsafe {
         match etype {
             TAP_DISABLED_BY_TIMEOUT | TAP_DISABLED_BY_USER_INPUT => {
@@ -322,7 +338,8 @@ fn on_flags_changed(app: &mut App, flags: u64) {
         let fire = app.chord_armed;
         app.chord_armed = false;
         if fire {
-            set_enabled(!app.engine.enabled);
+            let enabled = !app.engine.enabled;
+            set_enabled(app, enabled);
         }
     } else if f != FLAG_CONTROL && f != FLAG_SHIFT {
         app.chord_armed = false;
